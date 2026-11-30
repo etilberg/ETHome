@@ -83,7 +83,7 @@ if (typeof GOOGLE_APPS_SCRIPT_URL !== 'undefined') { // Cleanup if old variable 
 const CARD_LIMITS = {
   fridge:         { low: 34,  high: 41  },  // deg F
   freezer:        { low: -15, high: 0  },  // deg F
-  garage:         { low: 32,  high: 100 },  // deg F
+  garage:         { low: 0,   high: 100 },  // deg F
   sumpTemp:       { low: 60,  high: 75  },  // deg F, basement
   sumpPower:      { low: 5,    high: 7   },  // volts
   nestTemp:       { low: 62,  high: 78  },  // deg F, indoor
