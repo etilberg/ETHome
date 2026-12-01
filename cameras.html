@@ -220,6 +220,9 @@
     //   type "mjpeg": live is an MJPEG stream shown in an <img>.
     //   type "go2rtc": live is go2rtc's own player page in an <iframe>
     //                  (H.264 over MSE/WebRTC, no transcoding on the Pi).
+    //   full: optional higher-resolution live view used only in the
+    //         full-screen viewer (the grid uses `live`, which for the Tapos
+    //         is the camera's 640x360 second stream).
     //   snapshot: null for a camera with no still image (e.g. a Nest
     //             doorbell, which only streams). Its tile then shows
     //             "Tap for live view" in Snapshots mode instead of starting
@@ -242,10 +245,18 @@
             snapshot: `${PRINTER_PI}/webcam2/snapshot`,
         },
         {
-            name: 'Tapo',
+            name: 'Laser Cam',
             type: 'go2rtc',
-            live: `${GO2RTC}/stream.html?src=tapo_raw`,
-            snapshot: `${GO2RTC}/api/frame.jpeg?src=tapo_raw`,
+            live: `${GO2RTC}/stream.html?src=tapo_sub`,
+            full: `${GO2RTC}/stream.html?src=tapo_raw`,
+            snapshot: `${GO2RTC}/api/frame.jpeg?src=tapo_sub`,
+        },
+        {
+            name: 'Garage',
+            type: 'go2rtc',
+            live: `${GO2RTC}/stream.html?src=tapo_garage_sub`,
+            full: `${GO2RTC}/stream.html?src=tapo_garage`,
+            snapshot: `${GO2RTC}/api/frame.jpeg?src=tapo_garage_sub`,
         },
     ];
 
@@ -476,7 +487,7 @@
             el = document.createElement('iframe');
             el.title = `${cam.name} live view`;
             el.allow = 'autoplay; fullscreen';
-            el.src = cam.live;
+            el.src = cam.full || cam.live;
         }
         viewerBody.appendChild(el);
     }
