@@ -258,6 +258,14 @@
             full: `${GO2RTC}/stream.html?src=tapo_garage`,
             snapshot: `${GO2RTC}/api/frame.jpeg?src=tapo_garage_sub`,
         },
+        {
+            // Nest streams live only; Google ends each stream after a few
+            // minutes, so it may need a reload if left open.
+            name: 'Doorbell',
+            type: 'go2rtc',
+            live: `${GO2RTC}/stream.html?src=doorbell`,
+            snapshot: null,
+        },
     ];
 
     const SNAPSHOT_INTERVAL_MS = 5000;
