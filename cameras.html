@@ -188,8 +188,8 @@
         <a href="./">← Dashboard</a>
         <h1>Cameras</h1>
         <div class="mode" role="group" aria-label="View mode">
-            <button type="button" data-mode="live" aria-pressed="true">Live</button>
-            <button type="button" data-mode="snapshot" aria-pressed="false">Snapshots</button>
+            <button type="button" data-mode="snapshot" aria-pressed="true">Snapshots</button>
+            <button type="button" data-mode="live" aria-pressed="false">Live</button>
         </div>
     </header>
 
@@ -197,8 +197,9 @@
         <div class="grid" id="grid"></div>
         <p class="note">
             Cameras are reachable only from devices connected to Tailscale.
-            Tap a camera for full screen. Streams pause while this page is in
-            the background.
+            Snapshots refresh every 5 seconds; choose Live for video, or tap
+            a camera for full-screen live view. Streams pause while this page
+            is in the background.
         </p>
     </main>
 
@@ -219,6 +220,10 @@
     //   type "mjpeg": live is an MJPEG stream shown in an <img>.
     //   type "go2rtc": live is go2rtc's own player page in an <iframe>
     //                  (H.264 over MSE/WebRTC, no transcoding on the Pi).
+    //   snapshot: null for a camera with no still image (e.g. a Nest
+    //             doorbell, which only streams). Its tile then shows
+    //             "Tap for live view" in Snapshots mode instead of starting
+    //             a stream every few seconds.
     // ---------------------------------------------------------------------
     const PRINTER_PI = 'https://printerpi.tail7e9fc2.ts.net';
     const GO2RTC = `${PRINTER_PI}:8443`;
@@ -245,14 +250,11 @@
     ];
 
     const SNAPSHOT_INTERVAL_MS = 5000;
-    const MODE_STORAGE_KEY = 'ethome-cameras-mode';
 
     // -- State --------------------------------------------------------------
-    let mode = 'live';
-    try {
-        const saved = localStorage.getItem(MODE_STORAGE_KEY);
-        if (saved === 'live' || saved === 'snapshot') mode = saved;
-    } catch (e) { /* storage unavailable: default to live */ }
+    // Always opens on snapshots; live is one tap away and isn't remembered,
+    // so the page never starts three streams on its own.
+    let mode = 'snapshot';
 
     let snapshotTimer = null;
     let openCamera = null; // index of the camera in the full-screen viewer
@@ -303,6 +305,7 @@
     // it is reachable at all. An <iframe> never reports a load failure, so
     // the go2rtc player is only inserted after this succeeds.
     function probe(cam) {
+        if (!cam.snapshot) return probeGo2rtc(cam);
         return new Promise(resolve => {
             const img = new Image();
             const timer = setTimeout(() => { img.src = ''; resolve(false); }, 8000);
@@ -310,6 +313,19 @@
             img.onerror = () => { clearTimeout(timer); resolve(false); };
             img.src = withCacheBuster(cam.snapshot);
         });
+    }
+
+    // For a camera with no snapshot: ask go2rtc's API whether this stream is
+    // configured. A cross-origin "no-cors" fetch can't read the answer, but
+    // it does fail outright when the host can't be reached at all.
+    async function probeGo2rtc(cam) {
+        try {
+            const base = new URL(cam.live).origin;
+            await fetch(`${base}/api`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+            return true;
+        } catch (e) {
+            return false;
+        }
     }
 
     function withCacheBuster(url) {
@@ -348,6 +364,7 @@
 
     // -- Snapshots ----------------------------------------------------------
     function refreshSnapshot(t) {
+        if (!t.cam.snapshot) return;
         const img = new Image();
         img.alt = `${t.cam.name} snapshot`;
         img.onload = () => {
@@ -372,6 +389,12 @@
         t.tile.classList.remove('is-live');
         t.tile.querySelector('.badge').textContent = 'SNAPSHOT';
         t.lastFrameMs = null;
+        t.tile.querySelector('.age').hidden = true;
+        if (!t.cam.snapshot) {
+            t.tile.querySelector('.badge').textContent = '';
+            showMessage(t, '<strong>Tap for live view</strong><span>This camera has no snapshots.</span>');
+            return;
+        }
         showMessage(t, '<span>Loading…</span>');
         refreshSnapshot(t);
     }
@@ -406,7 +429,6 @@
 
     function setMode(newMode) {
         mode = newMode;
-        try { localStorage.setItem(MODE_STORAGE_KEY, mode); } catch (e) { /* ignore */ }
         document.querySelectorAll('.mode button').forEach(b => {
             b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
         });
