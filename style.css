@@ -57,6 +57,13 @@ body {
     color: #bbb;
 }
 
+#cameras-link {
+    font-size: 1.1rem;
+    text-decoration: none;
+    padding: 6px 4px;
+    margin-right: 4px;
+}
+
 #sticky-range-control select {
     background: #2a2a2a;
     color: #e0e0e0;

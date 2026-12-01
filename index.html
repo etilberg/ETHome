@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ET Home">
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
     <!-- Pinned to major version 4 so a future Chart.js 5 can't break the page unannounced. -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@^2"></script>
@@ -31,6 +31,7 @@
         </div>
         <button type="button" id="global-status" title="Checking..." aria-label="System status" aria-expanded="false" aria-controls="global-status-panel"><span id="global-status-dot" class="status-checking"></span></button>
         <div id="sticky-range-control">
+            <a id="cameras-link" href="cameras.html" title="Cameras" aria-label="Cameras">📷</a>
             <label for="history-range">History:</label>
             <select id="history-range">
               <option value="1">1 hr</option>

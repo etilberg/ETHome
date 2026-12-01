@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ET Home Cameras</title>
+    <meta name="theme-color" content="#1e1e1e">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="favicon.ico">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        :root {
+            --bg: #121212;
+            --bar: #1e1e1e;
+            --tile: #1b1b1b;
+            --line: #333;
+            --text: #e0e0e0;
+            --muted: #9aa5ab;
+            --accent: #90caf9;
+            --live: #e74c3c;
+            --ok: #2ecc71;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, sans-serif;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 16px;
+            background: var(--bar);
+            border-bottom: 1px solid var(--line);
+        }
+        header a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+        header h1 { margin: 0; font-size: 1rem; color: var(--accent); }
+        .mode {
+            display: flex;
+            border: 1px solid #444;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .mode button {
+            background: #2a2a2a;
+            color: var(--muted);
+            border: 0;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .mode button[aria-pressed="true"] { background: #37474f; color: #fff; }
+
+        main {
+            padding: 12px 16px 24px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+            gap: 12px;
+        }
+        .tile {
+            position: relative;
+            background: var(--tile);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            cursor: pointer;
+        }
+        .tile img, .tile iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border: 0;
+            background: #000;
+        }
+        .tile iframe { pointer-events: none; }
+        .tile .label {
+            position: absolute;
+            left: 8px;
+            top: 8px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        .tile .badge {
+            font-size: 0.65rem;
+            font-weight: bold;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+        }
+        .tile.is-live .badge { color: var(--live); }
+        .tile .age {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            z-index: 2;
+            padding: 2px 6px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            color: var(--muted);
+        }
+        .tile .message {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 16px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.9rem;
+            background: var(--tile);
+        }
+        .tile .message[hidden] { display: none; }
+        .tile .message strong { color: var(--text); }
+
+        /* Full-screen view of one camera */
+        .viewer {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+        }
+        .viewer[hidden] { display: none; }
+        .viewer .viewer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            padding-top: max(8px, env(safe-area-inset-top));
+            background: var(--bar);
+            font-size: 0.9rem;
+        }
+        .viewer .viewer-bar button {
+            background: #37474f;
+            color: #fff;
+            border: 0;
+            border-radius: 4px;
+            padding: 6px 14px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        .viewer .viewer-body { position: relative; flex: 1; }
+        .viewer .viewer-body img, .viewer .viewer-body iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border: 0;
+        }
+        .note {
+            margin-top: 16px;
+            color: var(--muted);
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="./">← Dashboard</a>
+        <h1>Cameras</h1>
+        <div class="mode" role="group" aria-label="View mode">
+            <button type="button" data-mode="live" aria-pressed="true">Live</button>
+            <button type="button" data-mode="snapshot" aria-pressed="false">Snapshots</button>
+        </div>
+    </header>
+
+    <main>
+        <div class="grid" id="grid"></div>
+        <p class="note">
+            Cameras are reachable only from devices connected to Tailscale.
+            Tap a camera for full screen. Streams pause while this page is in
+            the background.
+        </p>
+    </main>
+
+    <div class="viewer" id="viewer" hidden>
+        <div class="viewer-bar">
+            <span id="viewer-title"></span>
+            <button type="button" id="viewer-close">Close</button>
+        </div>
+        <div class="viewer-body" id="viewer-body"></div>
+    </div>
+
+    <script>
+    // ---------------------------------------------------------------------
+    // Camera list. These addresses only work on the tailnet; publishing them
+    // reveals the names but grants no access. Never put a password or token
+    // in any of these URLs -- this file is public on GitHub.
+    //
+    //   type "mjpeg": live is an MJPEG stream shown in an <img>.
+    //   type "go2rtc": live is go2rtc's own player page in an <iframe>
+    //                  (H.264 over MSE/WebRTC, no transcoding on the Pi).
+    // ---------------------------------------------------------------------
+    const PRINTER_PI = 'https://printerpi.tail7e9fc2.ts.net';
+    const GO2RTC = `${PRINTER_PI}:8443`;
+
+    const CAMERAS = [
+        {
+            name: 'Webcam 1',
+            type: 'mjpeg',
+            live: `${PRINTER_PI}/webcam/stream`,
+            snapshot: `${PRINTER_PI}/webcam/snapshot`,
+        },
+        {
+            name: 'Webcam 2',
+            type: 'mjpeg',
+            live: `${PRINTER_PI}/webcam2/stream`,
+            snapshot: `${PRINTER_PI}/webcam2/snapshot`,
+        },
+        {
+            name: 'Tapo',
+            type: 'go2rtc',
+            live: `${GO2RTC}/stream.html?src=tapo_raw`,
+            snapshot: `${GO2RTC}/api/frame.jpeg?src=tapo_raw`,
+        },
+    ];
+
+    const SNAPSHOT_INTERVAL_MS = 5000;
+    const MODE_STORAGE_KEY = 'ethome-cameras-mode';
+
+    // -- State --------------------------------------------------------------
+    let mode = 'live';
+    try {
+        const saved = localStorage.getItem(MODE_STORAGE_KEY);
+        if (saved === 'live' || saved === 'snapshot') mode = saved;
+    } catch (e) { /* storage unavailable: default to live */ }
+
+    let snapshotTimer = null;
+    let openCamera = null; // index of the camera in the full-screen viewer
+
+    const grid = document.getElementById('grid');
+    const tiles = CAMERAS.map((cam, index) => buildTile(cam, index));
+
+    function buildTile(cam, index) {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.tabIndex = 0;
+        tile.setAttribute('role', 'button');
+        tile.setAttribute('aria-label', `${cam.name}: open full screen`);
+        tile.innerHTML = `
+            <div class="label"><span class="name"></span><span class="badge"></span></div>
+            <div class="message" hidden></div>
+            <span class="age" hidden></span>`;
+        tile.querySelector('.name').textContent = cam.name;
+        tile.addEventListener('click', () => openViewer(index));
+        tile.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(index); }
+        });
+        grid.appendChild(tile);
+        return { tile, cam, media: null, lastFrameMs: null };
+    }
+
+    function showMessage(t, html) {
+        const msg = t.tile.querySelector('.message');
+        msg.innerHTML = html;
+        msg.hidden = false;
+    }
+    function hideMessage(t) {
+        t.tile.querySelector('.message').hidden = true;
+    }
+    const UNREACHABLE = '<strong>Not reachable</strong><span>Connect to Tailscale, or the camera may be offline.</span>';
+
+    // Removes any <img>/<iframe> from a tile. Clearing an MJPEG <img>'s src
+    // is what actually closes the stream connection on the camera side.
+    function clearMedia(t) {
+        if (t.media) {
+            if (t.media.tagName === 'IMG') t.media.src = '';
+            t.media.remove();
+            t.media = null;
+        }
+    }
+
+    // A one-off probe: loads the camera's snapshot image to find out whether
+    // it is reachable at all. An <iframe> never reports a load failure, so
+    // the go2rtc player is only inserted after this succeeds.
+    function probe(cam) {
+        return new Promise(resolve => {
+            const img = new Image();
+            const timer = setTimeout(() => { img.src = ''; resolve(false); }, 8000);
+            img.onload = () => { clearTimeout(timer); resolve(true); };
+            img.onerror = () => { clearTimeout(timer); resolve(false); };
+            img.src = withCacheBuster(cam.snapshot);
+        });
+    }
+
+    function withCacheBuster(url) {
+        return url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
+    }
+
+    // -- Live ---------------------------------------------------------------
+    async function startLive(t) {
+        clearMedia(t);
+        t.tile.classList.add('is-live');
+        t.tile.querySelector('.badge').textContent = 'LIVE';
+        t.tile.querySelector('.age').hidden = true;
+        showMessage(t, '<span>Connecting…</span>');
+
+        if (t.cam.type === 'mjpeg') {
+            const img = document.createElement('img');
+            img.alt = `${t.cam.name} live view`;
+            img.onload = () => hideMessage(t);
+            img.onerror = () => { clearMedia(t); showMessage(t, UNREACHABLE); };
+            img.src = withCacheBuster(t.cam.live);
+            t.tile.appendChild(img);
+            t.media = img;
+        } else {
+            const reachable = await probe(t.cam);
+            if (mode !== 'live' || document.hidden) return; // changed while probing
+            if (!reachable) { showMessage(t, UNREACHABLE); return; }
+            const frame = document.createElement('iframe');
+            frame.title = `${t.cam.name} live view`;
+            frame.allow = 'autoplay; fullscreen';
+            frame.src = t.cam.live;
+            frame.onload = () => hideMessage(t);
+            t.tile.appendChild(frame);
+            t.media = frame;
+        }
+    }
+
+    // -- Snapshots ----------------------------------------------------------
+    function refreshSnapshot(t) {
+        const img = new Image();
+        img.alt = `${t.cam.name} snapshot`;
+        img.onload = () => {
+            if (mode !== 'snapshot') return;
+            clearMedia(t);
+            t.tile.appendChild(img);
+            t.media = img;
+            t.lastFrameMs = Date.now();
+            hideMessage(t);
+            renderAge(t);
+        };
+        img.onerror = () => {
+            if (mode !== 'snapshot') return;
+            if (!t.media) showMessage(t, UNREACHABLE);
+            renderAge(t);
+        };
+        img.src = withCacheBuster(t.cam.snapshot);
+    }
+
+    function startSnapshots(t) {
+        clearMedia(t);
+        t.tile.classList.remove('is-live');
+        t.tile.querySelector('.badge').textContent = 'SNAPSHOT';
+        t.lastFrameMs = null;
+        showMessage(t, '<span>Loading…</span>');
+        refreshSnapshot(t);
+    }
+
+    // "5s ago" in the corner, so a frozen picture is obvious.
+    function renderAge(t) {
+        const el = t.tile.querySelector('.age');
+        if (!t.lastFrameMs) { el.hidden = true; return; }
+        const s = Math.round((Date.now() - t.lastFrameMs) / 1000);
+        el.textContent = s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
+        el.hidden = false;
+    }
+
+    // -- Mode switching, pause/resume ----------------------------------------
+    function start() {
+        stop();
+        if (mode === 'live') {
+            tiles.forEach(startLive);
+        } else {
+            tiles.forEach(startSnapshots);
+            snapshotTimer = setInterval(() => {
+                tiles.forEach(t => { refreshSnapshot(t); renderAge(t); });
+            }, SNAPSHOT_INTERVAL_MS);
+        }
+    }
+
+    function stop() {
+        clearInterval(snapshotTimer);
+        snapshotTimer = null;
+        tiles.forEach(clearMedia);
+    }
+
+    function setMode(newMode) {
+        mode = newMode;
+        try { localStorage.setItem(MODE_STORAGE_KEY, mode); } catch (e) { /* ignore */ }
+        document.querySelectorAll('.mode button').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+        });
+        if (openCamera === null) start();
+    }
+
+    document.querySelectorAll('.mode button').forEach(b => {
+        b.addEventListener('click', () => setMode(b.dataset.mode));
+    });
+
+    // A phone keeps background tabs' connections open; close every stream
+    // while the page isn't visible and reopen on return.
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stop();
+            clearViewerMedia();
+        } else if (openCamera !== null) {
+            fillViewer(openCamera);
+        } else {
+            start();
+        }
+    });
+
+    // -- Full-screen viewer ---------------------------------------------------
+    // Always live. The grid's streams are closed while it is open, so only
+    // one camera is streaming at a time.
+    const viewer = document.getElementById('viewer');
+    const viewerBody = document.getElementById('viewer-body');
+
+    function clearViewerMedia() {
+        const img = viewerBody.querySelector('img');
+        if (img) img.src = '';
+        viewerBody.replaceChildren();
+    }
+
+    function fillViewer(index) {
+        clearViewerMedia();
+        const cam = CAMERAS[index];
+        let el;
+        if (cam.type === 'mjpeg') {
+            el = document.createElement('img');
+            el.alt = `${cam.name} live view`;
+            el.src = withCacheBuster(cam.live);
+        } else {
+            el = document.createElement('iframe');
+            el.title = `${cam.name} live view`;
+            el.allow = 'autoplay; fullscreen';
+            el.src = cam.live;
+        }
+        viewerBody.appendChild(el);
+    }
+
+    function openViewer(index) {
+        openCamera = index;
+        stop();
+        document.getElementById('viewer-title').textContent = CAMERAS[index].name;
+        viewer.hidden = false;
+        fillViewer(index);
+    }
+
+    function closeViewer() {
+        openCamera = null;
+        clearViewerMedia();
+        viewer.hidden = true;
+        start();
+    }
+
+    document.getElementById('viewer-close').addEventListener('click', closeViewer);
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && openCamera !== null) closeViewer();
+    });
+
+    setMode(mode);
+    </script>
+</body>
+</html>
