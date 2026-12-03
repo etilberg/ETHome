@@ -3079,6 +3079,52 @@ if (alertTestButton) {
 }
 // ===== END TEST ALERT =====
 
+// ===== ALARM CONTROL LINK =====
+// Opens the sphere.local alarm control page after the Worker accepts the
+// PIN (same PIN and same 5-wrong-tries lockout as the other buttons). The
+// address is a home-network IP, so it only opens on the home Wi-Fi.
+const ALARM_CONTROL_URL = "http://192.168.87.233";
+const alarmLinkButton = document.getElementById("alarm-link-button");
+const alarmLinkStatus = document.getElementById("alarm-link-status");
+
+if (alarmLinkButton) {
+  alarmLinkButton.addEventListener("click", async function () {
+    const pin = promptForActionPin();
+    if (pin === null) return;
+
+    // Open the tab now, while the click still counts as the user's own
+    // action -- a tab opened after waiting for the Worker would be caught by
+    // the popup blocker. It is pointed at the alarm page only once the PIN
+    // has been accepted, and closed again if it isn't.
+    const tab = window.open("", "_blank");
+    alarmLinkStatus.textContent = "Checking PIN…";
+    alarmLinkStatus.style.color = "orange";
+    try {
+      const resp = await fetch(`${PARTICLE_PROXY_BASE_URL}/pin-check`, {
+        method: "POST",
+        headers: { "X-Action-Pin": pin },
+      });
+      if (resp.status === 403) throw new Error("Wrong PIN");
+      if (resp.status === 429) throw new Error(PIN_LOCKED_MESSAGE);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = ALARM_CONTROL_URL;
+        alarmLinkStatus.textContent = "Opened in a new tab (works on the home Wi-Fi only).";
+      } else {
+        window.location.href = ALARM_CONTROL_URL; // popup blocked: use this tab
+      }
+      alarmLinkStatus.style.color = "green";
+    } catch (err) {
+      if (tab) tab.close();
+      alarmLinkStatus.textContent = "❌ " + err.message;
+      alarmLinkStatus.style.color = "red";
+    }
+  });
+}
+// ===== END ALARM CONTROL LINK =====
+
 
 // ================================
 // Global status dot

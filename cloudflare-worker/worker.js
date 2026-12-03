@@ -183,6 +183,15 @@ export default {
                 return jsonResponse(await resp.text(), resp.status, corsHeaders);
             }
 
+            // Only checks the PIN (with the usual lockout). Used by the
+            // dashboard's Alarm Control button before it opens the alarm
+            // page on the home network.
+            if (url.pathname === "/pin-check" && request.method === "POST") {
+                const denied = await pinGate(request, env, corsHeaders);
+                if (denied) return denied;
+                return jsonResponse(JSON.stringify({ ok: true }), 200, corsHeaders);
+            }
+
             // Sends one test notification through the alert channel, so the
             // Worker -> Particle -> Pushbullet path can be confirmed on
             // demand. PIN-gated because it buzzes a real phone.
@@ -272,7 +281,7 @@ function jsonResponse(bodyText, status, corsHeaders) {
 }
 
 // Gate for the state-changing routes (heater toggle, board resets, test
-// alert). Returns null when the PIN is correct, otherwise the Response to
+// alert) and the Alarm Control link's /pin-check. Returns null when the PIN is correct, otherwise the Response to
 // send back: 403 for a wrong/missing PIN, 429 once the caller's address has
 // used up its wrong guesses.
 //
