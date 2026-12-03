@@ -108,3 +108,9 @@ const STATUS_STARTUP_GRACE_SEC      = 30;   // stay grey while connections come 
 // The "Run Time Trend" card turns red when the median run time of the 10 most
 // recent cycles is more than this many percent above the 30-day median.
 const SUMP_RUNTIME_TREND_WARN_PCT = 25;
+
+// -- EV charger (ChargePoint Home Flex) ----------------------------------------
+// Published to Adafruit IO by tools/ev_charger/ev_charger.py on the PrinterPi.
+const EV_LIVE_URL  = 'https://io.adafruit.com/api/v2/etilberg/feeds/ev-live/data/last';
+const EV_DAILY_URL = 'https://io.adafruit.com/api/v2/etilberg/feeds/ev-daily/data/last';
+const STATUS_EV_STALE_MIN = 20;   // the reader publishes every 5 minutes
