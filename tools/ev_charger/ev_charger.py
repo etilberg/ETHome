@@ -227,6 +227,19 @@ class ChargePointReader:
         from python_chargepoint import ChargePoint
 
         token = self.cfg.get("CP_COULOMB_TOKEN")
+        if token and token.startswith("eyJ"):
+            # An auth-session JWT from the browser (the fallback when the
+            # coulomb_sess cookie isn't visible): exchange it once for a
+            # coulomb_sess token and keep that instead.
+            client = await ChargePoint.create(username=self.cfg["CP_USERNAME"])
+            try:
+                await client.login_with_sso_session(token)
+            except Exception:
+                await client.close()
+                raise RuntimeError("The auth-session token was refused (expired?): copy a fresh one and run install.sh")
+            self.cfg["CP_COULOMB_TOKEN"] = client.coulomb_token
+            save_token(client.coulomb_token)
+            return client
         if token:
             try:
                 client = await ChargePoint.create(username=self.cfg["CP_USERNAME"], coulomb_token=token)
@@ -277,6 +290,11 @@ class ChargePointReader:
         """Returns the ev-live dict and updates `state` with session data."""
         client = await self.ensure_client()
         home = await client.get_home_charger_status(self.charger_id)
+        # ChargePoint renews the session token on every response; keep the
+        # newest one so a restart picks up where this left off.
+        if client.coulomb_token and client.coulomb_token != self.cfg.get("CP_COULOMB_TOKEN"):
+            self.cfg["CP_COULOMB_TOKEN"] = client.coulomb_token
+            save_token(client.coulomb_token)
         charging = await client.get_user_charging_status()
 
         live = {

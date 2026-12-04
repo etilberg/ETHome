@@ -33,11 +33,12 @@ echo
 echo "== Logins (stored only in $APP/config.env, readable by you alone)"
 read -rp "ChargePoint account email: " CP_USERNAME
 echo
-echo "ChargePoint often blocks password logins from scripts, so a session token works best:"
-echo "  1. On your PC, open https://driver.chargepoint.com and sign in."
-echo "  2. Press F12 -> Application -> Cookies -> https://driver.chargepoint.com"
-echo "  3. Copy the Value of the cookie named coulomb_sess"
-read -rsp "Paste the coulomb_sess value (hidden; Enter to skip and use a password): " CP_COULOMB_TOKEN; echo
+echo "ChargePoint often blocks password logins from scripts, so a browser token works best:"
+echo "  1. On your PC, open https://driver.chargepoint.com in Chrome and sign in."
+echo "  2. Press F12 -> Application -> Cookies, and type 'sess' in the Filter box."
+echo "  3. Copy the Value of coulomb_sess. If there's none, copy auth-session instead"
+echo "     (a long value starting with eyJ); it's exchanged automatically."
+read -rsp "Paste the token (hidden; Enter to skip and use a password): " CP_COULOMB_TOKEN; echo
 CP_PASSWORD=""
 if [ -z "$CP_COULOMB_TOKEN" ]; then
   read -rsp "ChargePoint password (hidden): " CP_PASSWORD; echo
