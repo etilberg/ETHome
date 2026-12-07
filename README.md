@@ -21,13 +21,6 @@ thermostat -- all on one page, hosted for free on GitHub Pages.
   coded: red while heating, blue while cooling) from a Google Nest
   thermostat, a history chart, and heating/cooling hours per day against
   the day's average outdoor temperature.
-- **EV Charger** -- ChargePoint Home Flex status, power, current or last
-  session energy and cost, and a 30-day bar chart of daily kWh and cost.
-  ChargePoint has no official home API: `tools/ev_charger/` runs on the
-  PrinterPi using the unofficial python-chargepoint library and publishes to
-  Adafruit IO (`ev-live`, `ev-daily`). If ChargePoint's login breaks, the
-  section shows "Login needed"; re-run `bash ~/ev-charger/install.sh` with
-  a fresh `coulomb_sess` token.
 - **Aquarium Monitor** -- water and ambient temperature from Adafruit IO,
   with a rate-of-change indicator and an "Offline" state when the sensor
   reports its offline value.

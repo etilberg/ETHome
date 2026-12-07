@@ -1566,7 +1566,6 @@ function refreshAllData(rangeHours, { includeTempHistory = false } = {}) {
     refreshKatyWeatherChart(rangeHours);
     refreshNestData(rangeHours);
     fetchAquariumData(rangeHours);
-    fetchEvData();
 }
 
 // --- Event Listener for History Range Dropdown ---
@@ -3138,7 +3137,6 @@ const statusCfg = {
     sumpStaleMin: typeof STATUS_SUMP_STALE_MIN !== 'undefined' ? STATUS_SUMP_STALE_MIN : 10,
     aquariumStaleMin: typeof STATUS_AQUARIUM_STALE_MIN !== 'undefined' ? STATUS_AQUARIUM_STALE_MIN : 15,
     nestStaleMin: typeof STATUS_NEST_STALE_MIN !== 'undefined' ? STATUS_NEST_STALE_MIN : 20,
-    evStaleMin: typeof STATUS_EV_STALE_MIN !== 'undefined' ? STATUS_EV_STALE_MIN : 20,
     connGraceSec: typeof STATUS_CONN_GRACE_SEC !== 'undefined' ? STATUS_CONN_GRACE_SEC : 60,
     startupGraceSec: typeof STATUS_STARTUP_GRACE_SEC !== 'undefined' ? STATUS_STARTUP_GRACE_SEC : 30,
 };
@@ -3190,11 +3188,6 @@ function collectStatusProblems() {
     const sumpRef = Math.max(diagState.sumpLastEventMs || 0, statusBaselineMs);
     if (now - sumpRef > statusCfg.sumpStaleMin * 60000) {
         problems.push(`Sump monitor silent for ${minutesSince(sumpRef)} min`);
-    }
-    if (evState.error) {
-        problems.push(`EV charger: ${evState.error}`);
-    } else if (evState.updatedMs && now - evState.updatedMs > statusCfg.evStaleMin * 60000) {
-        problems.push(`EV charger: no update for ${minutesSince(evState.updatedMs)} min`);
     }
     if (aquariumLastReadingMs && now - aquariumLastReadingMs > statusCfg.aquariumStaleMin * 60000) {
         problems.push(`Aquarium: no new reading for ${minutesSince(aquariumLastReadingMs)} min`);
@@ -3264,130 +3257,3 @@ function updateGlobalStatus() {
 
 setInterval(updateGlobalStatus, 5000);
 updateGlobalStatus();
-
-
-// ================================
-// EV charger (ChargePoint Home Flex)
-// ================================
-// Data comes from two Adafruit IO feeds written by the reader on the
-// PrinterPi (tools/ev_charger/ev_charger.py): ev-live (current state) and
-// ev-daily ([["MM-DD", kWh, cost], ...] for the last 30 days).
-var evState = { updatedMs: null, error: null }; // var: read by the status dot, which is defined earlier in this file
-let evDailyChartInstance = null;
-
-function formatMoney(amount) {
-    if (amount === null || amount === undefined || !Number.isFinite(Number(amount))) return '--';
-    return `$${Number(amount).toFixed(2)}`;
-}
-
-function describeEvState(live) {
-    if (live.error) return { text: 'Login needed', cls: 'hvac-cooling' };
-    if (live.online === false) return { text: 'Offline', cls: '' };
-    if ((live.kw || 0) > 0.05) return { text: 'Charging', cls: 'hvac-heating' };
-    const raw = String(live.state || live.status || '').toLowerCase();
-    if (raw.includes('fully')) return { text: 'Fully charged', cls: '' };
-    if (live.plugged) return { text: 'Plugged in', cls: '' };
-    return { text: 'Not plugged in', cls: 'hvac-idle' };
-}
-
-async function fetchAioLast(url) {
-    const resp = await fetch(url, { cache: 'no-store' });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const row = await resp.json();
-    return { value: JSON.parse(row.value), createdMs: Date.parse(row.created_at) };
-}
-
-async function fetchEvData() {
-    if (typeof EV_LIVE_URL === 'undefined') return;
-    const statusEl = document.getElementById('ev-status');
-    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-    try {
-        const [live, daily] = await Promise.all([
-            fetchAioLast(EV_LIVE_URL),
-            fetchAioLast(EV_DAILY_URL).catch(() => null),
-        ]);
-        const v = live.value || {};
-        evState.updatedMs = (v.t ? v.t * 1000 : live.createdMs) || null;
-        evState.error = v.error || null;
-
-        const state = describeEvState(v);
-        const stateEl = document.getElementById('ev-state');
-        if (stateEl) { stateEl.textContent = state.text; stateEl.className = 'temp-card-current ' + state.cls; }
-
-        if (v.error) {
-            set('ev-power', '--');
-            if (statusEl) { statusEl.textContent = 'Reader error'; statusEl.style.color = 'red'; statusEl.title = v.error; }
-        } else {
-            set('ev-power', (v.kw || 0).toFixed(1));
-            if (statusEl) { statusEl.textContent = 'Live'; statusEl.style.color = 'green'; statusEl.title = ''; }
-        }
-
-        // Current session while one is open, otherwise the most recent one.
-        if (v.session_kwh !== undefined) {
-            set('ev-session-label', 'This Session');
-            set('ev-session-kwh', Number(v.session_kwh).toFixed(1));
-            const started = v.session_start ? new Date(v.session_start * 1000) : null;
-            set('ev-session-detail', `${formatMoney(v.session_cost)}${started ? ' · since ' + started.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`);
-        } else if (v.last_session) {
-            set('ev-session-label', 'Last Session');
-            set('ev-session-kwh', Number(v.last_session.kwh).toFixed(1));
-            const started = v.last_session.start ? new Date(v.last_session.start) : null;
-            set('ev-session-detail', `${formatMoney(v.last_session.cost)}${started ? ' · ' + started.toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`);
-        }
-
-        if (daily && Array.isArray(daily.value)) {
-            const rows = daily.value;
-            const totalKwh = rows.reduce((sum, r) => sum + (Number(r[1]) || 0), 0);
-            const totalCost = rows.reduce((sum, r) => sum + (Number(r[2]) || 0), 0);
-            set('ev-month-kwh', totalKwh.toFixed(0));
-            set('ev-month-cost', formatMoney(totalCost));
-            if (evDailyChartInstance) {
-                evDailyChartInstance.data.labels = rows.map(r => {
-                    const [m, d] = String(r[0]).split('-');
-                    return `${Number(m)}/${Number(d)}`;
-                });
-                evDailyChartInstance.data.datasets[0].data = rows.map(r => r[1]);
-                evDailyChartInstance.data.datasets[1].data = rows.map(r => r[2]);
-                evDailyChartInstance.update();
-            }
-        }
-        set('ev-last-updated', evState.updatedMs ? `${new Date(evState.updatedMs).toLocaleTimeString()} (${formatAgo(evState.updatedMs)})` : 'Never');
-    } catch (err) {
-        console.error('EV charger fetch failed:', err);
-        if (statusEl) { statusEl.textContent = 'No data yet'; statusEl.style.color = '#888'; }
-    }
-}
-
-(function initEvChart() {
-    const ctx = document.getElementById('evDailyChart')?.getContext('2d');
-    if (!ctx || typeof Chart === 'undefined') return;
-    evDailyChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: [],
-            datasets: [
-                { label: 'Energy (kWh)', data: [], backgroundColor: 'rgba(46, 204, 113, 0.7)', yAxisID: 'y_kwh' },
-                { label: 'Cost ($)', data: [], backgroundColor: 'rgba(255, 206, 86, 0.7)', yAxisID: 'y_cost' },
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            scales: {
-                y_kwh: { type: 'linear', position: 'left', beginAtZero: true,
-                         title: { display: true, text: 'kWh', color: 'rgb(46, 204, 113)' },
-                         ticks: { color: 'rgb(46, 204, 113)' } },
-                y_cost: { type: 'linear', position: 'right', beginAtZero: true,
-                          title: { display: true, text: 'Cost ($)', color: 'rgb(255, 206, 86)' },
-                          ticks: { color: 'rgb(255, 206, 86)', callback: v => '$' + Number(v).toFixed(2) },
-                          grid: { drawOnChartArea: false } }
-            },
-            plugins: {
-                legend: { display: true },
-                title: { display: true, text: 'EV Charging per Day (last 30 days)' },
-                tooltip: { callbacks: { label: c => c.datasetIndex === 1 ? `Cost: ${formatMoney(c.parsed.y)}` : `Energy: ${Number(c.parsed.y).toFixed(1)} kWh` } }
-            }
-        }
-    });
-})();

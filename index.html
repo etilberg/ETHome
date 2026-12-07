@@ -269,36 +269,6 @@
     </section>
     <!-- ═══ End Aquarium Monitor Card ═══ -->
 
-    <section id="ev-section">
-        <h2>EV Charger (<span id="ev-status">Initializing...</span>)</h2>
-        <div class="live-values">
-            <div class="temp-card">
-                <div class="temp-card-label">Charger</div>
-                <div class="temp-card-current" id="ev-state">--</div>
-            </div>
-            <div class="temp-card">
-                <div class="temp-card-label">Power</div>
-                <div class="temp-card-current"><span id="ev-power">--</span> kW</div>
-            </div>
-            <div class="temp-card">
-                <div class="temp-card-label" id="ev-session-label">This Session</div>
-                <div class="temp-card-current"><span id="ev-session-kwh">--</span> kWh</div>
-                <div class="temp-card-stats" id="ev-session-detail"></div>
-            </div>
-            <div class="temp-card">
-                <div class="temp-card-label">Last 30 Days</div>
-                <div class="temp-card-current"><span id="ev-month-kwh">--</span> kWh</div>
-                <div class="temp-card-stats" id="ev-month-cost"></div>
-            </div>
-        </div>
-        <div class="chart-grid">
-            <div class="chart-container chart-container-large">
-                <canvas id="evDailyChart"></canvas>
-            </div>
-        </div>
-        <p><small>Last updated: <span id="ev-last-updated">Never</span></small></p>
-    </section>
-
 <details class="collapsible-section" id="diagnostics-section">
   <summary>Diagnostics</summary>
   <div class="live-values">
@@ -373,7 +343,7 @@
 </details>
 
     <!-- PUT NOTHING AFTER THESE LINES -->
-    <script src="config.js?v=9"></script>
-    <script src="script.js?v=16"></script>
+    <script src="config.js?v=10"></script>
+    <script src="script.js?v=17"></script>
 </body>
 </html>
