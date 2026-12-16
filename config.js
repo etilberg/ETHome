@@ -81,7 +81,7 @@ if (typeof GOOGLE_APPS_SCRIPT_URL !== 'undefined') { // Cleanup if old variable 
 // `high`; inside the range it keeps the normal background. Use null to skip a side.
 // Edit the numbers here to tune; no other code changes are needed.
 const CARD_LIMITS = {
-  fridge:         { low: 34,  high: 41  },  // deg F
+  fridge:         { low: 32.8,  high: 41  },  // deg F
   freezer:        { low: -15, high: 0  },  // deg F
   garage:         { low: 0,   high: 100 },  // deg F
   sumpTemp:       { low: 60,  high: 75  },  // deg F, basement
