@@ -92,17 +92,15 @@ const CARD_LIMITS = {
   aquariumAmbient:{ low: 62,  high: 78  }   // deg F
 };
 
-// -- Global status dot (top bar) ---------------------------------------------
-// Dot goes red if any card is out of its limits, a connection is lost/errored,
-// or a data source has gone quiet for longer than these thresholds (minutes).
-const STATUS_TEMP_MONITOR_STALE_MIN = 15;   // fridge/freezer/garage live feed (publishes every 2 min)
-const STATUS_SUMP_STALE_MIN         = 10;   // sump live feed (publishes every 2 min)
-// 3x the logging interval: the page only polls Adafruit IO every 5 minutes,
-// so a perfectly healthy reading can look almost 10 minutes old.
-const STATUS_AQUARIUM_STALE_MIN     = 3 * LOG_INTERVAL_MIN;
-const STATUS_NEST_STALE_MIN         = 20;   // Worker stores a Nest reading every 5 min
-const STATUS_CONN_GRACE_SEC         = 60;   // a connection must stay down this long to count
-const STATUS_STARTUP_GRACE_SEC      = 30;   // stay grey while connections come up
+// -- Sphere alarm monitor (top-bar dot + Alarm Monitor section) ----------------
+// Published by the ESP32-C6 alarm monitor (sphere.local) to public Adafruit IO feeds.
+const SPHERE_STATE_URL = 'https://io.adafruit.com/api/v2/etilberg/feeds/sphere-state/data/last';
+const SPHERE_LOG_URL   = 'https://io.adafruit.com/api/v2/etilberg/feeds/sphere-log/data?limit=50';
+const SPHERE_OFFLINE_MIN = 15;              // no report for this long -> white "offline" dot
+const SPHERE_REFRESH_MS  = 2 * 60 * 1000;   // how often the page re-reads both feeds
+
+// Indoor Climate section shows "Stale" when the Worker's newest Nest reading is older than this.
+const STATUS_NEST_STALE_MIN = 20;
 
 // -- Sump run-time trend -------------------------------------------------------
 // The "Run Time Trend" card turns red when the median run time of the 10 most

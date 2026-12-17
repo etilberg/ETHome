@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ET Home">
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
     <!-- Pinned to major version 4 so a future Chart.js 5 can't break the page unannounced. -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@^2"></script>
@@ -91,6 +91,22 @@
         <p class="windy-radar-link"><small><a href="https://www.windy.com/-Weather-radar-radar?radar,44.541,-97.950,7" target="_blank" rel="noopener noreferrer">Open full radar on Windy.com</a></small></p>
     </div>
     </div>
+
+    <section id="sphere-section">
+        <h2>Alarm Monitor (<span id="sphere-status">Initializing...</span>)</h2>
+        <div class="sphere-summary">
+            <span id="sphere-swatch" class="sphere-swatch" aria-hidden="true"></span>
+            <div class="sphere-summary-text">
+                <div id="sphere-label" class="sphere-label">Loading…</div>
+                <ul id="sphere-alarms" class="sphere-alarms"></ul>
+                <div id="sphere-silenced" class="sphere-silenced"></div>
+                <div id="sphere-note" class="sphere-note"></div>
+            </div>
+        </div>
+        <h3 class="sphere-log-title">Alarm Log</h3>
+        <ol id="sphere-log" class="sphere-log"></ol>
+        <p><small>Last report: <span id="sphere-updated">Never</span></small></p>
+    </section>
 
     <section id="temp-monitor-section">
         <h2>Fridge/Freezer Monitor (<span id="temp-monitor-status">Initializing...</span>)</h2>
@@ -343,7 +359,7 @@
 </details>
 
     <!-- PUT NOTHING AFTER THESE LINES -->
-    <script src="config.js?v=10"></script>
-    <script src="script.js?v=17"></script>
+    <script src="config.js?v=11"></script>
+    <script src="script.js?v=18"></script>
 </body>
 </html>

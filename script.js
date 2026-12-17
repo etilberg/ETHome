@@ -145,12 +145,6 @@ const diagState = {
     sumpLastEventMs: null,     // when the last live sumpData event arrived
 };
 
-// Reference point for "has this source gone quiet?" checks in the status dot.
-// Reset whenever the tab comes back from the background, since nothing can
-// arrive while a phone has the page suspended -- without this, returning to
-// the tab would flash red until the first fresh event landed.
-let statusBaselineMs = Date.now();
-
 // When the Worker last stored a Nest reading (from /nest/current).
 let nestLatestMs = null;
 
@@ -1589,13 +1583,12 @@ document.addEventListener('visibilitychange', () => {
     tabHiddenSinceMs = null;
     if (awayMs < 2 * 60 * 1000) return;
 
-    statusBaselineMs = Date.now();
     connectTempMonitorSSE();
     connectSumpMonitorSSE();
     displayCurrentWeather();
     fetchFridgeHeaterState();
     refreshAllData(currentSumpRangeHours, { includeTempHistory: true });
-    updateGlobalStatus();
+    refreshSphere();
 });
 
 // Live fridge/freezer/garage points received since page load. Kept
@@ -3127,105 +3120,171 @@ if (alarmLinkButton) {
 
 
 // ================================
-// Global status dot
+// Sphere alarm monitor
 // ================================
-// Green when everything is in range and reporting; red when any card is
-// outside its limits, a connection has been down for a while, or a source
-// has gone quiet. Tapping the dot opens a list of what is wrong.
-const statusCfg = {
-    tempStaleMin: typeof STATUS_TEMP_MONITOR_STALE_MIN !== 'undefined' ? STATUS_TEMP_MONITOR_STALE_MIN : 15,
-    sumpStaleMin: typeof STATUS_SUMP_STALE_MIN !== 'undefined' ? STATUS_SUMP_STALE_MIN : 10,
-    aquariumStaleMin: typeof STATUS_AQUARIUM_STALE_MIN !== 'undefined' ? STATUS_AQUARIUM_STALE_MIN : 15,
-    nestStaleMin: typeof STATUS_NEST_STALE_MIN !== 'undefined' ? STATUS_NEST_STALE_MIN : 20,
-    connGraceSec: typeof STATUS_CONN_GRACE_SEC !== 'undefined' ? STATUS_CONN_GRACE_SEC : 60,
-    startupGraceSec: typeof STATUS_STARTUP_GRACE_SEC !== 'undefined' ? STATUS_STARTUP_GRACE_SEC : 30,
+// The ESP32-C6 alarm monitor (sphere.local) publishes its state and its
+// alarm log to two public Adafruit IO feeds. The top-bar dot shows the
+// Sphere light's colour; tapping it lists the label and active alarms. The
+// Alarm Monitor section shows the same plus the log, newest first.
+const SPHERE_COLOURS = {
+    off: '#4a4a4a',       // all clear
+    red: '#e74c3c',
+    blue: '#3d8bfd',
+    purple: '#9b59b6',
+    orange: '#f39c12',
+    yellow: '#f1c40f',
+    cyan: '#22d3ee',
 };
+const SPHERE_OFFLINE_COLOUR = '#f0f0f0';  // white: the C6 has stopped reporting
+const SPHERE_LOADING_COLOUR = '#777';
 
-// When each connection was first seen in a bad state. A live stream that
-// drops and reconnects within a few seconds is routine and shouldn't flash
-// the dot red; only a connection that stays bad counts.
-const connBadSinceMs = {};
+let sphereState = null;       // parsed sphere-state value
+let sphereError = null;       // last fetch error, if any
 
-function connectionProblem(key, label, value, now) {
-    if (!/error|closed|config/i.test(value || '')) {
-        connBadSinceMs[key] = null;
-        return null;
-    }
-    if (!connBadSinceMs[key]) connBadSinceMs[key] = now;
-    if (now - connBadSinceMs[key] < statusCfg.connGraceSec * 1000) return null;
-    return `${label} connection: ${value}`;
+function sphereAgeMin() {
+    return sphereState && sphereState.t ? (Date.now() / 1000 - sphereState.t) / 60 : null;
 }
 
-function collectStatusProblems() {
-    const problems = [];
-    const now = Date.now();
+// What the dot and the section should show right now, from the last
+// snapshot. Re-evaluated every 30 s, so "offline" kicks in on time even
+// between fetches.
+function describeSphere() {
+    const offlineMin = typeof SPHERE_OFFLINE_MIN !== 'undefined' ? SPHERE_OFFLINE_MIN : 15;
+    if (!sphereState) {
+        return { colour: SPHERE_LOADING_COLOUR, glow: false, dim: false,
+                 label: sphereError ? 'Alarm monitor unavailable' : 'Loading…', alarms: [], silenced: [], notes: [], offline: false };
+    }
+    const age = sphereAgeMin();
+    if (age === null || age > offlineMin) {
+        return { colour: SPHERE_OFFLINE_COLOUR, glow: false, dim: false,
+                 label: `No report for ${age === null ? '?' : Math.round(age)} min`,
+                 alarms: [], silenced: [], notes: ['The alarm monitor has stopped reporting.'], offline: true };
+    }
+    const c = String(sphereState.c || 'off').toLowerCase();
+    const notes = [];
+    if (sphereState.sph === false) notes.push("Can't reach the Sphere light over Bluetooth");
+    return {
+        colour: SPHERE_COLOURS[c] || SPHERE_LOADING_COLOUR,
+        glow: c !== 'off',
+        dim: c !== 'off' && Number(sphereState.b) <= 1,
+        label: sphereState.lbl || (c === 'off' ? 'All clear' : c),
+        alarms: Array.isArray(sphereState.a) ? sphereState.a : [],
+        silenced: Array.isArray(sphereState.k) ? sphereState.k : [],
+        notes,
+        offline: false,
+    };
+}
 
-    // 1. Any card outside its limits
-    document.querySelectorAll('.temp-card.limit-low, .temp-card.limit-high').forEach(card => {
-        const label = card.querySelector('.temp-card-label');
-        const low = card.classList.contains('limit-low');
-        problems.push(`${label ? label.textContent.trim() : 'Value'} ${low ? 'too low' : 'too high'}`);
-    });
-
-    // 2. Live connections
-    for (const p of [
-        connectionProblem('temp', 'Fridge monitor', diagState.tempConn, now),
-        connectionProblem('sump', 'Sump monitor', diagState.sumpConn, now),
-        connectionProblem('aquarium', 'Aquarium', diagState.aquariumConn, now),
-    ]) {
-        if (p) problems.push(p);
-    }
-    if (nestStatusElement && /^error/i.test(nestStatusElement.textContent)) problems.push('Indoor climate data error');
-    if (tempMonitorStatusElement && /data error/i.test(tempMonitorStatusElement.textContent)) problems.push('Fridge monitor data error');
-    if (sumpMonitorStatusElement && /data error/i.test(sumpMonitorStatusElement.textContent)) problems.push('Sump monitor data error');
-
-    // 3. Sources that have gone quiet
-    const minutesSince = ms => Math.round((now - ms) / 60000);
-    const tempRef = Math.max(diagState.tempLastEventMs || 0, statusBaselineMs);
-    if (now - tempRef > statusCfg.tempStaleMin * 60000) {
-        problems.push(`Fridge monitor silent for ${minutesSince(tempRef)} min`);
-    }
-    const sumpRef = Math.max(diagState.sumpLastEventMs || 0, statusBaselineMs);
-    if (now - sumpRef > statusCfg.sumpStaleMin * 60000) {
-        problems.push(`Sump monitor silent for ${minutesSince(sumpRef)} min`);
-    }
-    if (aquariumLastReadingMs && now - aquariumLastReadingMs > statusCfg.aquariumStaleMin * 60000) {
-        problems.push(`Aquarium: no new reading for ${minutesSince(aquariumLastReadingMs)} min`);
-    }
-    if (nestLatestMs && now - nestLatestMs > statusCfg.nestStaleMin * 60000) {
-        problems.push(`Indoor climate: no new reading for ${minutesSince(nestLatestMs)} min`);
-    }
-    return problems;
+function paintSphereSwatch(el, view) {
+    if (!el) return;
+    el.style.background = view.colour;
+    el.style.boxShadow = view.glow ? `0 0 8px ${view.colour}` : 'none';
+    el.style.opacity = view.dim ? '0.5' : '1';
 }
 
 function updateGlobalStatus() {
-    const dot = document.getElementById('global-status-dot');
+    const view = describeSphere();
     const wrap = document.getElementById('global-status');
     const panel = document.getElementById('global-status-panel');
-    if (!dot || !wrap) return;
 
-    let state, lines;
-    if (Date.now() - statusBaselineMs < statusCfg.startupGraceSec * 1000) {
-        state = 'status-checking';
-        lines = ['Checking…'];
-    } else {
-        const problems = collectStatusProblems();
-        state = problems.length ? 'status-bad' : 'status-ok';
-        lines = problems.length ? problems : ['All systems normal'];
+    paintSphereSwatch(document.getElementById('global-status-dot'), view);
+    paintSphereSwatch(document.getElementById('sphere-swatch'), view);
+
+    const lines = [view.label, ...view.alarms];
+    if (view.silenced.length) lines.push(`Silenced: ${view.silenced.join(', ')}`);
+    lines.push(...view.notes);
+    if (wrap) {
+        wrap.title = lines.join('\n');
+        wrap.setAttribute('aria-label', `Alarm monitor: ${lines.join('; ')}`);
     }
-    dot.className = state;
-    wrap.title = lines.join('\n');
-    wrap.setAttribute('aria-label', `System status: ${lines.join('; ')}`);
-
     if (panel) {
-        panel.className = state;
-        panel.replaceChildren(...lines.map(text => {
+        panel.style.borderLeftColor = view.colour;
+        panel.replaceChildren(...lines.map((text, i) => {
             const row = document.createElement('div');
-            row.className = 'global-status-row';
+            row.className = 'global-status-row' + (i === 0 ? ' global-status-title' : '');
             row.textContent = text;
             return row;
         }));
     }
+
+    // Alarm Monitor section
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('sphere-label', view.label);
+    const alarmsEl = document.getElementById('sphere-alarms');
+    if (alarmsEl) {
+        alarmsEl.replaceChildren(...view.alarms.map(name => {
+            const li = document.createElement('li');
+            li.textContent = name;
+            return li;
+        }));
+    }
+    set('sphere-silenced', view.silenced.length ? `Silenced: ${view.silenced.join(', ')}` : '');
+    set('sphere-note', view.notes.join(' · '));
+
+    const statusEl = document.getElementById('sphere-status');
+    if (statusEl) {
+        if (view.offline) { statusEl.textContent = 'Offline'; statusEl.style.color = '#e0e0e0'; }
+        else if (sphereState) { statusEl.textContent = 'Live'; statusEl.style.color = 'green'; }
+        else if (sphereError) { statusEl.textContent = 'Error'; statusEl.style.color = 'red'; }
+    }
+    set('sphere-updated', sphereState && sphereState.t
+        ? `${new Date(sphereState.t * 1000).toLocaleTimeString()} (${formatAgo(sphereState.t * 1000)})`
+        : 'Never');
+}
+
+async function fetchSphereState() {
+    if (typeof SPHERE_STATE_URL === 'undefined') return;
+    try {
+        const resp = await fetch(SPHERE_STATE_URL, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const row = await resp.json();
+        sphereState = JSON.parse(row.value);
+        sphereError = null;
+    } catch (err) {
+        console.error('Sphere state fetch failed:', err);
+        sphereError = err.message;
+        logDiagError('Sphere state fetch', err);
+    }
+    updateGlobalStatus();
+}
+
+async function fetchSphereLog() {
+    const list = document.getElementById('sphere-log');
+    if (!list || typeof SPHERE_LOG_URL === 'undefined') return;
+    try {
+        const resp = await fetch(SPHERE_LOG_URL, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rows = await resp.json();
+        rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        if (!rows.length) {
+            const li = document.createElement('li');
+            li.className = 'sphere-log-empty';
+            li.textContent = 'No log entries yet.';
+            list.replaceChildren(li);
+            return;
+        }
+        list.replaceChildren(...rows.map(row => {
+            const li = document.createElement('li');
+            const text = String(row.value || '');
+            li.className = /^alarm\b/i.test(text) ? 'log-alarm' : /^clear\b/i.test(text) ? 'log-clear' : 'log-info';
+            const time = document.createElement('time');
+            const when = new Date(row.created_at);
+            time.dateTime = row.created_at;
+            time.textContent = when.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            const msg = document.createElement('span');
+            msg.textContent = text;
+            li.append(time, msg);
+            return li;
+        }));
+    } catch (err) {
+        console.error('Sphere log fetch failed:', err);
+        logDiagError('Sphere log fetch', err);
+    }
+}
+
+function refreshSphere() {
+    fetchSphereState();
+    fetchSphereLog();
 }
 
 // Tap/click the dot to open the list; tap anywhere else (or press Escape)
@@ -3255,5 +3314,8 @@ function updateGlobalStatus() {
     window.addEventListener('scroll', () => { if (!panel.hidden) setOpen(false); }, { passive: true });
 })();
 
-setInterval(updateGlobalStatus, 5000);
-updateGlobalStatus();
+// Both feeds every 2 minutes (the C6 posts on every change and every 5 min);
+// re-evaluate "offline" every 30 s from the last snapshot.
+refreshSphere();
+setInterval(refreshSphere, typeof SPHERE_REFRESH_MS !== 'undefined' ? SPHERE_REFRESH_MS : 2 * 60 * 1000);
+setInterval(updateGlobalStatus, 30 * 1000);

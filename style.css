@@ -458,8 +458,7 @@ small {
     color: #e0e0e0;
 }
 #global-status-panel[hidden] { display: none; }
-#global-status-panel.status-ok  { border-left-color: #2ecc71; }
-#global-status-panel.status-bad { border-left-color: #e74c3c; }
+.global-status-title { font-weight: bold; }
 .global-status-row { padding: 3px 0; overflow-wrap: anywhere; }
 .global-status-row + .global-status-row { border-top: 1px solid #3a3a3a; }
 
@@ -471,6 +470,32 @@ small {
 }
 .secondary-button:disabled { opacity: 0.6; cursor: default; }
 #global-status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: #777; }
-#global-status-dot.status-ok { background: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
-#global-status-dot.status-bad { background: #e74c3c; box-shadow: 0 0 6px #e74c3c; }
-#global-status-dot.status-checking { background: #777; }
+#global-status-dot { border: 1px solid rgba(255, 255, 255, 0.25); box-sizing: border-box; }
+
+/* Alarm Monitor section (Sphere) */
+.sphere-summary { display: flex; align-items: flex-start; gap: 16px; margin: 12px 0; }
+.sphere-swatch {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    background: #777; border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.sphere-summary-text { min-width: 0; }
+.sphere-label { font-size: 1.2rem; font-weight: bold; color: #e0e0e0; }
+.sphere-alarms { margin: 6px 0 0; padding-left: 18px; color: #e0e0e0; }
+.sphere-alarms:empty { display: none; }
+.sphere-silenced, .sphere-note { margin-top: 4px; font-size: 0.85rem; color: #9aa5ab; }
+.sphere-silenced:empty, .sphere-note:empty { display: none; }
+.sphere-log-title { margin: 18px 0 6px; font-size: 1rem; color: #90caf9; }
+.sphere-log {
+    list-style: none; margin: 0; padding: 0;
+    max-height: 320px; overflow-y: auto;
+    border: 1px solid #333; border-radius: 4px; background: #1b1b1b;
+}
+.sphere-log li {
+    display: flex; gap: 12px; padding: 6px 10px; font-size: 0.85rem;
+    border-bottom: 1px solid #2a2a2a; color: #b0bec5;
+}
+.sphere-log li:last-child { border-bottom: 0; }
+.sphere-log time { flex: none; min-width: 7.5em; color: #9aa5ab; font-variant-numeric: tabular-nums; }
+.sphere-log span { overflow-wrap: anywhere; }
+.sphere-log li.log-alarm span { color: #ff6b6b; }
+.sphere-log li.log-clear span { color: #2ecc71; }
