@@ -5,7 +5,8 @@
 // Temp Monitor Elements
 const tempMonitorStatusElement = document.getElementById('temp-monitor-status');
 const liveFridgeElement = document.getElementById('live-fridge');
-const liveFreezerElement = document.getElementById('live-freezer');
+const liveFreezerElement = document.getElementById('live-freezer');     // chest freezer
+const liveFreezer2Element = document.getElementById('live-freezer2');   // freezer beside the fridge
 const liveGarageElement = document.getElementById('live-garage');
 const tempMonitorLastUpdatedElement = document.getElementById('temp-monitor-last-updated');
 const liveHeaterValueElement = document.getElementById('live-heater-value');
@@ -47,6 +48,7 @@ const nestLastUpdatedElement = document.getElementById('nest-last-updated');
 let timeHistory = [];
 let fridgeHistory = [];
 let freezerHistory = [];
+let freezer2History = [];
 let garageHistory = [];
 let heaterStatusHistory = [];
 
@@ -90,7 +92,7 @@ function formatDurationAutoScale(ms) {
 }
 
 // --- Chart Instance Variables ---
-let fridgeChartInstance, freezerChartInstance, garageChartInstance;
+let fridgeChartInstance, freezerChartInstance, freezer2ChartInstance, garageChartInstance;
 let sumpTempChartInstance, sumpRuntimeChartInstance, sumpSinceRunChartInstance;
 let sumpRunsPerDayChartInstance;
 let katyWeatherChartInstance;
@@ -1078,7 +1080,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
             fridgeChartInstance.update();
         }
-    freezerChartInstance = createChart('freezerChart', 'Freezer Temp (°F)', 'rgb(54, 162, 235)');
+    freezerChartInstance = createChart('freezerChart', 'Chest Freezer Temp (°F)', 'rgb(54, 162, 235)');
+    freezer2ChartInstance = createChart('freezer2Chart', 'Freezer Temp (°F)', 'rgb(153, 102, 255)');
     garageChartInstance = createChart('garageChart', 'Garage Temp (°F)', 'rgb(75, 192, 192)');
 
     // First, check if the garage chart was created successfully
@@ -1495,6 +1498,7 @@ if (sumpRunsPerDayChartInstance) {
     // question of which axis a line belongs to.
     setLimitLines(fridgeChartInstance, 'fridge');
     setLimitLines(freezerChartInstance, 'freezer');
+    setLimitLines(freezer2ChartInstance, 'freezer2');
     setLimitLines(garageChartInstance, 'garage');
     setLimitLines(sumpTempChartInstance, 'sumpTemp');
     setLimitLines(nestChartInstance, 'nestTemp', 'y_temp');
@@ -1603,6 +1607,25 @@ function toFiniteOrNull(v) {
     return Number.isFinite(n) ? n : null;
 }
 
+// Shows one live temperature. No value (the temp monitor leaves out a probe
+// it has no good reading from) shows "--" rather than the last number.
+function setTempCard(el, value, key) {
+    if (!el) return;
+    const v = toFiniteOrNull(value);
+    el.textContent = v === null ? '--' : v.toFixed(1);
+    applyCardLimit(el, v, key);
+}
+
+// The second freezer's card and chart stay hidden until its probe has data.
+function showFreezer2() {
+    const card = document.getElementById('freezer2-card');
+    const box = document.getElementById('freezer2-chart-container');
+    if (!card || !card.hidden) return;
+    card.hidden = false;
+    if (box) box.hidden = false;
+    if (freezer2ChartInstance) freezer2ChartInstance.resize();
+}
+
 function updateTempCharts() {
     if (fridgeChartInstance) {
         fridgeChartInstance.data.labels = timeHistory;
@@ -1614,6 +1637,12 @@ function updateTempCharts() {
         freezerChartInstance.data.labels = timeHistory;
         freezerChartInstance.data.datasets[0].data = freezerHistory;
         freezerChartInstance.update();
+    }
+    if (freezer2History.some(v => v !== null)) showFreezer2();
+    if (freezer2ChartInstance) {
+        freezer2ChartInstance.data.labels = timeHistory;
+        freezer2ChartInstance.data.datasets[0].data = freezer2History;
+        freezer2ChartInstance.update();
     }
     // NOTE: the garage chart's Outdoor Temp overlay (datasets[1]) is managed
     // independently by refreshKatyWeatherChart(), with its own timestamps.
@@ -1635,6 +1664,7 @@ function renderTempStats() {
     };
     setStats('fridge-stats', calculateMinMax(fridgeHistory));
     setStats('freezer-stats', calculateMinMax(freezerHistory));
+    setStats('freezer2-stats', calculateMinMax(freezer2History));
     setStats('garage-stats', calculateMinMax(garageHistory));
 
     // Heater run time: sum of every ON stretch within the window. A stretch
@@ -1697,6 +1727,9 @@ function fetchTempMonitorHistoricalData(rangeHours = 1) {
             // than date-parsing the whole sheet.
             const cutoffMs = Date.now() - rangeHours * 3600000;
             const points = [];
+            // The second freezer's column is found by its heading, so it can
+            // be added anywhere after the original six. -1 until it exists.
+            const f2Col = lines[0].split(',').findIndex(h => /^\W*freezer\s*2\W*$/i.test(h));
             for (let i = lines.length - 1; i >= 1; i--) {
                 const cols = lines[i].split(',');
                 if (cols.length < 6) continue; // short/blank row
@@ -1708,6 +1741,7 @@ function fetchTempMonitorHistoricalData(rangeHours = 1) {
                     ts,
                     garage: toFiniteOrNull(cols[1]),
                     freezer: toFiniteOrNull(cols[2]),
+                    freezer2: f2Col >= 0 ? toFiniteOrNull(cols[f2Col]) : null,
                     fridge: toFiniteOrNull(cols[3]),
                     heaterStatus: parseInt(cols[5], 10) === 1 ? 1 : 0
                 });
@@ -1725,12 +1759,14 @@ function fetchTempMonitorHistoricalData(rangeHours = 1) {
             timeHistory.length = 0;
             fridgeHistory.length = 0;
             freezerHistory.length = 0;
+            freezer2History.length = 0;
             garageHistory.length = 0;
             heaterStatusHistory.length = 0;
             for (const p of points) {
                 timeHistory.push(p.ts);
                 fridgeHistory.push(p.fridge);
                 freezerHistory.push(p.freezer);
+                freezer2History.push(p.freezer2);
                 garageHistory.push(p.garage);
                 heaterStatusHistory.push(p.heaterStatus);
             }
@@ -1748,6 +1784,7 @@ function fetchTempMonitorHistoricalData(rangeHours = 1) {
                 if (Date.now() - last.ts.getTime() < 15 * 60 * 1000) {
                     if (last.fridge !== null) { liveFridgeElement.textContent = last.fridge.toFixed(1); applyCardLimit(liveFridgeElement, last.fridge, 'fridge'); }
                     if (last.freezer !== null) { liveFreezerElement.textContent = last.freezer.toFixed(1); applyCardLimit(liveFreezerElement, last.freezer, 'freezer'); }
+                    if (last.freezer2 !== null) setTempCard(liveFreezer2Element, last.freezer2, 'freezer2');
                     if (last.garage !== null) { liveGarageElement.textContent = last.garage.toFixed(1); applyCardLimit(liveGarageElement, last.garage, 'garage'); }
                     if (liveHeaterStatusElement) liveHeaterStatusElement.textContent = last.heaterStatus === 1 ? "On" : "Off";
                     tempMonitorLastUpdatedElement.textContent = `${last.ts.toLocaleTimeString()} (from history)`;
@@ -2227,9 +2264,10 @@ function connectTempMonitorSSE() {
             console.log("DEBUG: Temp Monitor data received:", jsonData); // Log the received data
 
             // --- Update Live Text Display ---
-            if (jsonData.fridge !== undefined) { liveFridgeElement.textContent = jsonData.fridge.toFixed(1); applyCardLimit(liveFridgeElement, jsonData.fridge, 'fridge'); }
-            if (jsonData.freezer !== undefined) { liveFreezerElement.textContent = jsonData.freezer.toFixed(1); applyCardLimit(liveFreezerElement, jsonData.freezer, 'freezer'); }
-            if (jsonData.garage !== undefined) { liveGarageElement.textContent = jsonData.garage.toFixed(1); applyCardLimit(liveGarageElement, jsonData.garage, 'garage'); }
+            setTempCard(liveFridgeElement, jsonData.fridge, 'fridge');
+            setTempCard(liveFreezerElement, jsonData.freezer, 'freezer');
+            setTempCard(liveFreezer2Element, jsonData.freezer2, 'freezer2');
+            setTempCard(liveGarageElement, jsonData.garage, 'garage');
             
             // --- Update New Heater Display Elements ---
            /* if (jsonData.heater !== undefined && liveHeaterValueElement) {
@@ -2250,6 +2288,7 @@ function connectTempMonitorSSE() {
                 ts: timestamp,
                 fridge: toFiniteOrNull(jsonData.fridge),
                 freezer: toFiniteOrNull(jsonData.freezer),
+                freezer2: toFiniteOrNull(jsonData.freezer2),
                 garage: toFiniteOrNull(jsonData.garage),
                 heaterStatus: (jsonData.heateron === 1 || jsonData.heateron === "1") ? 1 : 0
             };
@@ -2259,6 +2298,7 @@ function connectTempMonitorSSE() {
             timeHistory.push(livePoint.ts);
             fridgeHistory.push(livePoint.fridge);
             freezerHistory.push(livePoint.freezer);
+            freezer2History.push(livePoint.freezer2);
             garageHistory.push(livePoint.garage);
             heaterStatusHistory.push(livePoint.heaterStatus);
 
@@ -2267,7 +2307,7 @@ function connectTempMonitorSSE() {
             // chart instead of slowly growing.
             const rangeCutoffMs = Date.now() - currentSumpRangeHours * 3600000;
             while (timeHistory.length > 0 && timeHistory[0].getTime() < rangeCutoffMs) {
-                timeHistory.shift(); fridgeHistory.shift(); freezerHistory.shift(); garageHistory.shift();
+                timeHistory.shift(); fridgeHistory.shift(); freezerHistory.shift(); freezer2History.shift(); garageHistory.shift();
                 heaterStatusHistory.shift();
             }
 
@@ -3266,7 +3306,7 @@ async function fetchSphereLog() {
         list.replaceChildren(...rows.map(row => {
             const li = document.createElement('li');
             const text = String(row.value || '');
-            li.className = /^alarm\b/i.test(text) ? 'log-alarm' : /^clear\b/i.test(text) ? 'log-clear' : 'log-info';
+            li.className = /^alarm\b/i.test(text) ? 'log-alarm' : /^(clear|probe ok)\b/i.test(text) ? 'log-clear' : /^(probe stale|temp monitor)\b/i.test(text) ? 'log-warn' : 'log-info';
             const time = document.createElement('time');
             const when = new Date(row.created_at);
             time.dateTime = row.created_at;
