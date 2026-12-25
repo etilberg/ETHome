@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ET Home">
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
     <!-- Pinned to major version 4 so a future Chart.js 5 can't break the page unannounced. -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@^2"></script>
@@ -117,9 +117,15 @@
                 <div class="temp-card-stats" id="fridge-stats">H: --&deg; / L: --&deg;</div>
             </div>
             <div class="temp-card">
-                <div class="temp-card-label">Freezer</div>
+                <div class="temp-card-label">Chest Freezer</div>
                 <div class="temp-card-current"><span id="live-freezer">--</span>&deg;</div>
                 <div class="temp-card-stats" id="freezer-stats">H: --&deg; / L: --&deg;</div>
+            </div>
+            <!-- Hidden until its probe reports (showFreezer2 in script.js) -->
+            <div class="temp-card" id="freezer2-card" hidden>
+                <div class="temp-card-label">Freezer</div>
+                <div class="temp-card-current"><span id="live-freezer2">--</span>&deg;</div>
+                <div class="temp-card-stats" id="freezer2-stats">H: --&deg; / L: --&deg;</div>
             </div>
             <div class="temp-card">
                 <div class="temp-card-label">Garage</div>
@@ -140,6 +146,9 @@
             </div>
             <div class="chart-container">
                 <canvas id="freezerChart"></canvas>
+            </div>
+            <div class="chart-container" id="freezer2-chart-container" hidden>
+                <canvas id="freezer2Chart"></canvas>
             </div>
             <div class="chart-container">
                 <canvas id="garageChart"></canvas>
@@ -359,7 +368,7 @@
 </details>
 
     <!-- PUT NOTHING AFTER THESE LINES -->
-    <script src="config.js?v=11"></script>
-    <script src="script.js?v=18"></script>
+    <script src="config.js?v=12"></script>
+    <script src="script.js?v=19"></script>
 </body>
 </html>

@@ -82,7 +82,8 @@ if (typeof GOOGLE_APPS_SCRIPT_URL !== 'undefined') { // Cleanup if old variable 
 // Edit the numbers here to tune; no other code changes are needed.
 const CARD_LIMITS = {
   fridge:         { low: 32.8,  high: 41  },  // deg F
-  freezer:        { low: -15, high: 0  },  // deg F
+  freezer:        { low: -15, high: 0  },  // deg F, chest freezer (the original)
+  freezer2:       { low: -15, high: 0  },  // deg F, freezer beside the fridge
   garage:         { low: 0,   high: 100 },  // deg F
   sumpTemp:       { low: 60,  high: 75  },  // deg F, basement
   sumpPower:      { low: 5,    high: 7   },  // volts
