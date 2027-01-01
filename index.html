@@ -239,6 +239,70 @@
         <p><small>Last updated: <span id="nest-last-updated">Never</span></small></p>
     </section>
 
+    <section id="electric-section">
+        <h2>Electric (<span id="electric-status">Initializing...</span>)</h2>
+        <div class="live-values">
+            <div class="temp-card">
+                <div class="temp-card-label">Power Now</div>
+                <div class="temp-card-current"><span id="electric-power">--</span> kW</div>
+                <div class="temp-card-stats">10 min average</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Today</div>
+                <div class="temp-card-current"><span id="electric-today">--</span> kWh</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Yesterday</div>
+                <div class="temp-card-current"><span id="electric-yesterday">--</span> kWh</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Meter Reading</div>
+                <div class="temp-card-current"><span id="electric-meter">--</span> kWh</div>
+            </div>
+        </div>
+        <div class="chart-grid">
+            <div class="chart-container chart-container-large">
+                <canvas id="electricPowerChart"></canvas>
+            </div>
+            <div class="chart-container chart-container-large">
+                <canvas id="electricDailyChart"></canvas>
+            </div>
+        </div>
+        <p><small>Last meter reading: <span id="electric-last-updated">Never</span></small></p>
+    </section>
+
+    <section id="gas-section">
+        <h2>Natural Gas (<span id="gas-status">Initializing...</span>)</h2>
+        <div class="live-values">
+            <div class="temp-card">
+                <div class="temp-card-label">Flow Now</div>
+                <div class="temp-card-current"><span id="gas-power">--</span> ft&sup3;/h</div>
+                <div class="temp-card-stats">10 min average</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Today</div>
+                <div class="temp-card-current"><span id="gas-today">--</span> ft&sup3;</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Yesterday</div>
+                <div class="temp-card-current"><span id="gas-yesterday">--</span> ft&sup3;</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Meter Reading</div>
+                <div class="temp-card-current"><span id="gas-meter">--</span> ft&sup3;</div>
+            </div>
+        </div>
+        <div class="chart-grid">
+            <div class="chart-container chart-container-large">
+                <canvas id="gasPowerChart"></canvas>
+            </div>
+            <div class="chart-container chart-container-large">
+                <canvas id="gasDailyChart"></canvas>
+            </div>
+        </div>
+        <p><small>Last meter reading: <span id="gas-last-updated">Never</span></small></p>
+    </section>
+
     <section id="katy-weather-section">
         <h2>Weather History (<span id="katy-weather-status">Initializing...</span>)</h2>
         <div class="chart-grid">
@@ -368,7 +432,7 @@
 </details>
 
     <!-- PUT NOTHING AFTER THESE LINES -->
-    <script src="config.js?v=12"></script>
-    <script src="script.js?v=19"></script>
+    <script src="config.js?v=14"></script>
+    <script src="script.js?v=21"></script>
 </body>
 </html>
