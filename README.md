@@ -21,10 +21,11 @@ thermostat -- all on one page, hosted for free on GitHub Pages.
   coded: red while heating, blue while cooling) from a Google Nest
   thermostat, a history chart, and heating/cooling hours per day against
   the day's average outdoor temperature.
-- **Electric** -- power now, use today and yesterday, the meter reading, a
-  power chart and kWh per day. An RTL-SDR helper on the Windows PC hears the
-  utility meter's own radio and posts to the public Adafruit IO feed
-  `electric-meter` every 5 minutes. Shows "Stale" when that PC or helper is off.
+- **Electric** and **Natural Gas** -- rate now, use today and yesterday, the
+  meter reading, a rate chart and use per day. An RTL-SDR helper on the Windows
+  PC hears the utility meters' own radios and posts to the public Adafruit IO
+  feeds `electric-meter` and `gas-meter` every 5 minutes. Shows "Stale" when
+  that PC or helper is off.
 - **Aquarium Monitor** -- water and ambient temperature from Adafruit IO,
   with a rate-of-change indicator and an "Offline" state when the sensor
   reports its offline value.
