@@ -167,6 +167,7 @@ details.collapsible-section summary:hover {
 /*style for Min/Max*/
 #fridge-stats,
 #freezer-stats,
+#freezer2-stats,
 #garage-stats {
   display: flex;
   font-size: 0.9em;
@@ -499,3 +500,7 @@ small {
 .sphere-log span { overflow-wrap: anywhere; }
 .sphere-log li.log-alarm span { color: #ff6b6b; }
 .sphere-log li.log-clear span { color: #2ecc71; }
+.sphere-log li.log-warn span { color: #ffcc66; }
+
+/* These set their own display, which would otherwise override the attribute */
+.temp-card[hidden], .chart-container[hidden] { display: none; }
