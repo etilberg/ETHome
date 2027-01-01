@@ -230,6 +230,38 @@
         <p><small>Last updated: <span id="nest-last-updated">Never</span></small></p>
     </section>
 
+    <section id="electric-section">
+        <h2>Electric (<span id="electric-status">Initializing...</span>)</h2>
+        <div class="live-values">
+            <div class="temp-card">
+                <div class="temp-card-label">Power Now</div>
+                <div class="temp-card-current"><span id="electric-power">--</span> kW</div>
+                <div class="temp-card-stats">10 min average</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Today</div>
+                <div class="temp-card-current"><span id="electric-today">--</span> kWh</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Yesterday</div>
+                <div class="temp-card-current"><span id="electric-yesterday">--</span> kWh</div>
+            </div>
+            <div class="temp-card">
+                <div class="temp-card-label">Meter Reading</div>
+                <div class="temp-card-current"><span id="electric-meter">--</span> kWh</div>
+            </div>
+        </div>
+        <div class="chart-grid">
+            <div class="chart-container chart-container-large">
+                <canvas id="electricPowerChart"></canvas>
+            </div>
+            <div class="chart-container chart-container-large">
+                <canvas id="electricDailyChart"></canvas>
+            </div>
+        </div>
+        <p><small>Last meter reading: <span id="electric-last-updated">Never</span></small></p>
+    </section>
+
     <section id="katy-weather-section">
         <h2>Weather History (<span id="katy-weather-status">Initializing...</span>)</h2>
         <div class="chart-grid">
@@ -359,7 +391,7 @@
 </details>
 
     <!-- PUT NOTHING AFTER THESE LINES -->
-    <script src="config.js?v=11"></script>
-    <script src="script.js?v=18"></script>
+    <script src="config.js?v=12"></script>
+    <script src="script.js?v=19"></script>
 </body>
 </html>

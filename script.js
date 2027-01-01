@@ -1528,6 +1528,7 @@ if (sumpRunsPerDayChartInstance) {
     setInterval(() => {
         renderDiagnostics();
         renderAquariumReadingAge();
+        renderElectricStatus();
     }, 30 * 1000);
 
     // "Time Since Last Cycle" ticks continuously client-side rather than
@@ -1560,6 +1561,7 @@ function refreshAllData(rangeHours, { includeTempHistory = false } = {}) {
     refreshKatyWeatherChart(rangeHours);
     refreshNestData(rangeHours);
     fetchAquariumData(rangeHours);
+    fetchElectricData(rangeHours);
 }
 
 // --- Event Listener for History Range Dropdown ---
@@ -3118,6 +3120,144 @@ if (alarmLinkButton) {
 }
 // ===== END ALARM CONTROL LINK =====
 
+
+// ================================
+// Electric meter
+// ================================
+// Each feed value is one JSON snapshot from the RTL-SDR helper:
+//   t  unix time of the meter reading     k  meter reading, kWh
+//   w  average watts, last ~10 minutes (null if unknown)
+//   d  kWh per day, oldest first, last entry = the day of t (null = no full record)
+let electricPowerChartInstance = null;
+let electricDailyChartInstance = null;
+let electricLatest = null;
+let electricError = null;
+let electricRequestId = 0;
+
+function createElectricCharts() {
+    const powerCtx = document.getElementById('electricPowerChart')?.getContext('2d');
+    if (powerCtx && !electricPowerChartInstance) {
+        electricPowerChartInstance = new Chart(powerCtx, {
+            type: 'line',
+            data: { datasets: [{
+                label: 'Power (kW)', data: [], parsing: false,
+                borderColor: 'rgb(255, 206, 86)', backgroundColor: 'rgba(255, 206, 86, 0.15)',
+                borderWidth: 2, pointRadius: 0, fill: 'origin', tension: 0.1
+            }] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                scales: {
+                    x: { type: 'time' },
+                    y: { beginAtZero: true, title: { display: true, text: 'kW' } }
+                },
+                plugins: { legend: { display: false }, title: { display: true, text: 'Electric Power (kW)' } }
+            }
+        });
+    }
+    const dailyCtx = document.getElementById('electricDailyChart')?.getContext('2d');
+    if (dailyCtx && !electricDailyChartInstance) {
+        electricDailyChartInstance = new Chart(dailyCtx, {
+            type: 'bar',
+            data: { labels: [], datasets: [{ label: 'kWh', data: [], backgroundColor: 'rgba(255, 206, 86, 0.7)' }] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'kWh' } } },
+                plugins: { legend: { display: false }, title: { display: true, text: 'Electric Use per Day (kWh)' } }
+            }
+        });
+    }
+}
+
+function renderElectricStatus() {
+    const statusEl = document.getElementById('electric-status');
+    if (!statusEl) return;
+    const set = (text, colour) => { statusEl.textContent = text; statusEl.style.color = colour; };
+    if (!electricLatest) {
+        if (electricError) set(electricError, electricError === 'No data yet' ? 'orange' : 'red');
+        return;
+    }
+    const staleMin = typeof ELECTRIC_STALE_MIN !== 'undefined' ? ELECTRIC_STALE_MIN : 20;
+    const readMs = electricLatest.t * 1000;
+    const stale = Date.now() - readMs > staleMin * 60000;
+    if (stale) set('Stale', 'orange');
+    else if (electricError) set(electricError, 'red');
+    else set('Live', 'green');
+    const show = (id, v, digits) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = Number.isFinite(v) ? v.toFixed(digits) : '--';
+    };
+    // An old reading says nothing about "now", "today" or "yesterday".
+    const sameDay = localDayKeyFromMs(readMs) === localDayKeyFromMs(Date.now());
+    const days = electricLatest.d;
+    show('electric-power', stale || electricLatest.w === null ? NaN : electricLatest.w / 1000, 1);
+    show('electric-today', sameDay ? days[days.length - 1] ?? NaN : NaN, 1);
+    show('electric-yesterday', sameDay ? days[days.length - 2] ?? NaN : NaN, 1);
+    const meterEl = document.getElementById('electric-meter');
+    if (meterEl) meterEl.textContent = Math.floor(electricLatest.k).toLocaleString();
+    const updatedEl = document.getElementById('electric-last-updated');
+    if (updatedEl) updatedEl.textContent = `${new Date(readMs).toLocaleString()} (${formatAgo(readMs)})`;
+}
+
+async function fetchElectricData(rangeHours = 4) {
+    if (typeof ELECTRIC_FEED_URL === 'undefined') return;
+    const requestId = ++electricRequestId;
+    createElectricCharts();
+    const cutoffMs = Date.now() - rangeHours * 3600000;
+    try {
+        const rows = await fetchAioFeed(ELECTRIC_FEED_URL, cutoffMs);
+        if (requestId !== electricRequestId) return; // a newer range was picked meanwhile
+        const snaps = [];
+        for (const row of rows) {
+            try {
+                const s = JSON.parse(row.value);
+                if (Number.isFinite(s.t) && Number.isFinite(s.k) && Array.isArray(s.d)) snaps.push(s);
+            } catch (e) { /* skip a malformed row */ }
+        }
+        snaps.sort((a, b) => a.t - b.t);
+        electricLatest = snaps.length ? snaps[snaps.length - 1] : null;
+        electricError = snaps.length ? null : 'No data yet';
+
+        if (electricPowerChartInstance) {
+            const points = [];
+            for (const s of snaps) {
+                const x = s.t * 1000;
+                if (x < cutoffMs || s.w === null) continue;
+                const prev = points[points.length - 1];
+                // Break the line where the helper wasn't running.
+                if (prev && x - prev.x > 45 * 60000) points.push({ x: prev.x + 1, y: NaN });
+                points.push({ x, y: s.w / 1000 });
+            }
+            electricPowerChartInstance.data.datasets[0].data = points;
+            electricPowerChartInstance.options.scales.x.min = cutoffMs;
+            electricPowerChartInstance.options.scales.x.max = Date.now();
+            electricPowerChartInstance.update();
+        }
+        if (electricDailyChartInstance && electricLatest) {
+            const lastDay = new Date(electricLatest.t * 1000);
+            const n = electricLatest.d.length;
+            electricDailyChartInstance.data.labels = electricLatest.d.map((_, i) => {
+                const day = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() - (n - 1 - i));
+                return localDayKeyFromMs(day.getTime()) === localDayKeyFromMs(Date.now())
+                    ? 'Today' : `${day.getMonth() + 1}/${day.getDate()}`;
+            });
+            electricDailyChartInstance.data.datasets[0].data = electricLatest.d;
+            electricDailyChartInstance.update();
+        }
+    } catch (err) {
+        if (requestId !== electricRequestId) return;
+        // Adafruit IO answers 404 until the helper has created the feed.
+        electricError = /HTTP 404/.test(err.message) ? 'No data yet' : 'Error';
+        if (electricError === 'Error') {
+            console.error('Electric fetch failed:', err);
+            logDiagError('electric fetch', err);
+        }
+    }
+    renderElectricStatus();
+}
 
 // ================================
 // Sphere alarm monitor

@@ -102,6 +102,12 @@ const SPHERE_REFRESH_MS  = 2 * 60 * 1000;   // how often the page re-reads both 
 // Indoor Climate section shows "Stale" when the Worker's newest Nest reading is older than this.
 const STATUS_NEST_STALE_MIN = 20;
 
+// -- Electric meter -----------------------------------------------------------
+// Public Adafruit IO feed, posted every 5 minutes by the RTL-SDR helper on the
+// Windows PC, which listens to the utility meter's own radio broadcasts.
+const ELECTRIC_FEED_URL  = 'https://io.adafruit.com/api/v2/etilberg/feeds/electric-meter/data';
+const ELECTRIC_STALE_MIN = 20;   // no meter reading for this long -> "Stale"
+
 // -- Sump run-time trend -------------------------------------------------------
 // The "Run Time Trend" card turns red when the median run time of the 10 most
 // recent cycles is more than this many percent above the 30-day median.
