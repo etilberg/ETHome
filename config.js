@@ -110,6 +110,14 @@ const ELECTRIC_FEED_URL  = 'https://io.adafruit.com/api/v2/etilberg/feeds/electr
 const GAS_FEED_URL       = 'https://io.adafruit.com/api/v2/etilberg/feeds/gas-meter/data';
 const METER_STALE_MIN    = 20;   // no meter reading for this long -> "Stale"
 
+// Watertown Municipal Utilities usage rates, for the cost shown with each day's
+// use. Usage only: monthly base charges and taxes are not included.
+const UTILITY_RATES = {
+  electric: { perUnit: 0.074, summerPerUnit: 0.091, summerMonths: [7, 8, 9] },  // $ per kWh; summer = July-September
+  gas:      { perUnit: 0.637 / 100 },   // $ per cubic foot ($0.637 per CCF, 1 CCF = 100 cubic feet)
+  water:    { perUnit: 4.42 / 100 },    // $ per cubic foot ($4.42 per CCF), for when water is added
+};
+
 // -- Sump run-time trend -------------------------------------------------------
 // The "Run Time Trend" card turns red when the median run time of the 10 most
 // recent cycles is more than this many percent above the 30-day median.

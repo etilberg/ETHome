@@ -22,7 +22,8 @@ thermostat -- all on one page, hosted for free on GitHub Pages.
   thermostat, a history chart, and heating/cooling hours per day against
   the day's average outdoor temperature.
 - **Electric** and **Natural Gas** -- rate now, use today and yesterday, the
-  meter reading, a rate chart and use per day. An RTL-SDR helper on the Windows
+  meter reading, a rate chart and use and cost per day (`UTILITY_RATES` in
+  config.js, usage charges only). An RTL-SDR helper on the Windows
   PC hears the utility meters' own radios and posts to the public Adafruit IO
   feeds `electric-meter` and `gas-meter` every 5 minutes. Shows "Stale" when
   that PC or helper is off.
