@@ -3183,6 +3183,19 @@ const METERS = [
     }
 ].map(m => ({ ...m, rateChart: null, dailyChart: null, latest: null, error: null, requestId: 0 }));
 
+// Usage cost of one day, in dollars, or null if the use or the rate is unknown.
+function meterCost(m, use, day) {
+    const r = typeof UTILITY_RATES !== 'undefined' ? UTILITY_RATES[m.id] : null;
+    if (!r || !Number.isFinite(use)) return null;
+    const summer = r.summerMonths && r.summerMonths.includes(day.getMonth() + 1);
+    return use * (summer ? r.summerPerUnit : r.perUnit);
+}
+// The day shown by entry i of a snapshot's d list (the last entry is the day of t).
+function meterDay(snap, i) {
+    const last = new Date(snap.t * 1000);
+    return new Date(last.getFullYear(), last.getMonth(), last.getDate() - (snap.d.length - 1 - i));
+}
+
 function createMeterCharts(m) {
     const rateCtx = document.getElementById(`${m.id}PowerChart`)?.getContext('2d');
     if (rateCtx && !m.rateChart) {
@@ -3215,7 +3228,15 @@ function createMeterCharts(m) {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 scales: { y: { beginAtZero: true, title: { display: true, text: m.useUnit } } },
-                plugins: { legend: { display: false }, title: { display: true, text: m.useTitle } }
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: m.useTitle },
+                    tooltip: { callbacks: { label: item => {
+                        const use = `${item.parsed.y.toFixed(m.useDigits)} ${m.useUnit}`;
+                        const cost = m.latest ? meterCost(m, item.parsed.y, meterDay(m.latest, item.dataIndex)) : null;
+                        return cost === null ? use : `${use}, $${cost.toFixed(2)}`;
+                    } } }
+                }
             }
         });
     }
@@ -3245,9 +3266,15 @@ function renderMeterStatus(m) {
     show('power', stale || m.latest.w === null ? NaN : m.latest.w * m.rateScale, m.rateDigits);
     show('today', sameDay ? days[days.length - 1] ?? NaN : NaN, m.useDigits);
     show('yesterday', sameDay ? days[days.length - 2] ?? NaN : NaN, m.useDigits);
-    const noteEl = document.getElementById(`${m.id}-today-note`);
-    if (noteEl) noteEl.textContent = sameDay && m.latest.p
-        ? `since ${new Date(m.latest.p * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+    const note = (name, i, extra) => {
+        const el = document.getElementById(`${m.id}-${name}-note`);
+        if (!el) return;
+        const cost = sameDay && days[i] !== null ? meterCost(m, days[i], meterDay(m.latest, i)) : null;
+        el.textContent = [cost === null ? '' : `$${cost.toFixed(2)}`, extra].filter(Boolean).join(' ');
+    };
+    note('today', days.length - 1, sameDay && m.latest.p
+        ? `since ${new Date(m.latest.p * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
+    note('yesterday', days.length - 2, '');
     const meterEl = document.getElementById(`${m.id}-meter`);
     if (meterEl) meterEl.textContent = Math.floor(m.latest.k).toLocaleString();
     const updatedEl = document.getElementById(`${m.id}-last-updated`);
@@ -3291,10 +3318,8 @@ async function fetchMeter(m, rangeHours) {
             m.rateChart.update();
         }
         if (m.dailyChart && m.latest) {
-            const lastDay = new Date(m.latest.t * 1000);
-            const n = m.latest.d.length;
             m.dailyChart.data.labels = m.latest.d.map((_, i) => {
-                const day = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() - (n - 1 - i));
+                const day = meterDay(m.latest, i);
                 return localDayKeyFromMs(day.getTime()) === localDayKeyFromMs(Date.now())
                     ? 'Today' : `${day.getMonth() + 1}/${day.getDate()}`;
             });
