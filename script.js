@@ -3169,6 +3169,7 @@ if (alarmLinkButton) {
 //   k  meter reading (kWh / cubic feet)
 //   w  rate over the last ~10 minutes (watts / cubic feet per hour, null if unknown)
 //   d  use per day, oldest first, last entry = the day of t (null = no full record)
+//   p  only on a meter's first day: unix time that day's count starts from
 const METERS = [
     {
         id: 'electric', url: typeof ELECTRIC_FEED_URL !== 'undefined' ? ELECTRIC_FEED_URL : null,
@@ -3244,6 +3245,9 @@ function renderMeterStatus(m) {
     show('power', stale || m.latest.w === null ? NaN : m.latest.w * m.rateScale, m.rateDigits);
     show('today', sameDay ? days[days.length - 1] ?? NaN : NaN, m.useDigits);
     show('yesterday', sameDay ? days[days.length - 2] ?? NaN : NaN, m.useDigits);
+    const noteEl = document.getElementById(`${m.id}-today-note`);
+    if (noteEl) noteEl.textContent = sameDay && m.latest.p
+        ? `since ${new Date(m.latest.p * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
     const meterEl = document.getElementById(`${m.id}-meter`);
     if (meterEl) meterEl.textContent = Math.floor(m.latest.k).toLocaleString();
     const updatedEl = document.getElementById(`${m.id}-last-updated`);
